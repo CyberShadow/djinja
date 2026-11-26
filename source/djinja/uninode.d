@@ -247,6 +247,7 @@ UniNode binary(string op)(UniNode lhs, UniNode rhs)
 {
     assertJinja(lhs.isIntNode, "Expected int got %s".fmt(lhs.tag));
     assertJinja(rhs.isIntNode, "Expected int got %s".fmt(rhs.tag));
+    assertJinja(rhs.get!long != 0, "Division by zero!");
     return UniNode(lhs.get!long / rhs.get!long);
 }
 
@@ -372,4 +373,17 @@ UniNode binary(string op)(UniNode lhs, UniNode rhs)
         default:
             return UniNode(false);
     }
+}
+
+
+unittest
+{
+    import std.exception : assertThrown;
+
+    auto value = UniNode(7);
+    auto zero = UniNode(0);
+    assertThrown!JinjaRenderException(binary!(Operator.DivInt)(value, zero));
+    assertThrown!JinjaRenderException(binary!(Operator.Rem)(value, zero));
+    assert(binary!(Operator.DivInt)(value, UniNode(2)).get!long == 3);
+    assert(binary!(Operator.Rem)(value, UniNode(2)).get!long == 1);
 }
