@@ -242,12 +242,19 @@ UniNode binary(string op)(UniNode lhs, UniNode rhs)
 
 
 
+private void checkIntegerDivision(long lhs, long rhs)
+{
+    assertJinja(rhs != 0, "Division by zero!");
+    assertJinja(lhs != long.min || rhs != -1, "Integer division overflow");
+}
+
+
 UniNode binary(string op)(UniNode lhs, UniNode rhs)
     if (op == Operator.DivInt)
 {
     assertJinja(lhs.isIntNode, "Expected int got %s".fmt(lhs.tag));
     assertJinja(rhs.isIntNode, "Expected int got %s".fmt(rhs.tag));
-    assertJinja(rhs.get!long != 0, "Division by zero!");
+    checkIntegerDivision(lhs.get!long, rhs.get!long);
     return UniNode(lhs.get!long / rhs.get!long);
 }
 
@@ -261,7 +268,7 @@ UniNode binary(string op)(UniNode lhs, UniNode rhs)
 
     if (lhs.isIntNode)
     {
-        assertJinja(rhs.get!long != 0, "Division by zero!");
+        checkIntegerDivision(lhs.get!long, rhs.get!long);
         return UniNode(mixin("lhs.get!long" ~ op ~ "rhs.get!long"));
     }
     else
@@ -278,7 +285,10 @@ UniNode binary(string op)(UniNode lhs, UniNode rhs)
 {
     toCommonNumType(lhs, rhs);
     if (lhs.isIntNode)
+    {
+        assertJinja(rhs.get!long >= 0, "Negative integer exponent");
         return UniNode(lhs.get!long ^^ rhs.get!long);
+    }
     else
         return UniNode(lhs.get!double ^^ rhs.get!double);
 }
@@ -384,6 +394,12 @@ unittest
     auto zero = UniNode(0);
     assertThrown!JinjaRenderException(binary!(Operator.DivInt)(value, zero));
     assertThrown!JinjaRenderException(binary!(Operator.Rem)(value, zero));
+    auto minimum = UniNode(long.min);
+    auto negativeOne = UniNode(-1);
+    assertThrown!JinjaRenderException(binary!(Operator.DivInt)(minimum, negativeOne));
+    assertThrown!JinjaRenderException(binary!(Operator.DivFloat)(minimum, negativeOne));
+    assertThrown!JinjaRenderException(binary!(Operator.Rem)(minimum, negativeOne));
+    assertThrown!JinjaRenderException(binary!(Operator.Pow)(UniNode(2), negativeOne));
     assert(binary!(Operator.DivInt)(value, UniNode(2)).get!long == 3);
     assert(binary!(Operator.Rem)(value, UniNode(2)).get!long == 1);
 }
