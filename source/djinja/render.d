@@ -442,7 +442,7 @@ class Render : IVisitor
                 case integer:
                 case uinteger:
                     curr.checkNodeType(sequence, lastPos);
-                    if (key.get!long < curr.length)
+                    if (key.get!long >= 0 && key.get!long < curr.length)
                         curr = curr[key.get!long];
                     else
                         assertJinja(0, "Range violation  on %s...[%d]".fmt(node.name, key.get!long), sub.pos);
@@ -541,7 +541,7 @@ class Render : IVisitor
                 case integer:
                 case uinteger:
                     checkNodeType(*curr, sequence, lastPos);
-                    if (key.get!long < curr.length)
+                    if (key.get!long >= 0 && key.get!long < curr.length)
                         curr = &((*curr).getSequence[key.get!long]);
                     else
                         assertJinja(0, "Range violation  on %s...[%d]".fmt(node.name, key.get!long), node.subIdents[i].pos);
@@ -573,7 +573,7 @@ class Render : IVisitor
                 case integer:
                 case uinteger:
                     checkNodeType(*curr, sequence, lastPos);
-                    if (key.get!long < curr.length)
+                    if (key.get!long >= 0 && key.get!long < curr.length)
                         (*curr).getSequence[key.get!long] = expr; // ¯\_(ツ)_/¯
                     else
                         assertJinja(0, "Range violation  on %s...[%d]".fmt(node.name, key.get!long), node.subIdents[$-1].pos);
@@ -1065,5 +1065,6 @@ unittest
     import std.exception : assertThrown;
 
     assertThrown!JinjaRenderException(renderData("{% set data = [1] %}{{ data[{}] }}"));
+    assertThrown!JinjaRenderException(renderData("{% set items = [1] %}{{ items[-1] }}"));
     assert(renderData("{% for x in [1, 2] %}{{ loop.cycle('a', 'b') }}{% endfor %}") == "ab");
 }
