@@ -657,7 +657,12 @@ class Render : IVisitor
         {
             if (!varargs.length)
                 return UniNode(null);
-            return varargs[loop["index0"].get!long % varargs.length];
+            assertJinja(loop.tag == UniNode.Tag.mapping && ("index0" in loop),
+                "cycle requires a loop with an index0", node.pos);
+            auto index = loop["index0"];
+            assertJinja(index.isIntNode && index.get!long >= 0,
+                "cycle requires a nonnegative index0", node.pos);
+            return varargs[index.get!long % varargs.length];
         }
 
 
@@ -1066,5 +1071,6 @@ unittest
 
     assertThrown!JinjaRenderException(renderData("{% set data = [1] %}{{ data[{}] }}"));
     assertThrown!JinjaRenderException(renderData("{% set items = [1] %}{{ items[-1] }}"));
+    assertThrown!JinjaRenderException(renderData("{% for x in [1] %}{{ cycle({}, 'a') }}{% endfor %}"));
     assert(renderData("{% for x in [1, 2] %}{{ loop.cycle('a', 'b') }}{% endfor %}") == "ab");
 }
