@@ -712,6 +712,8 @@ class Render : IVisitor
 
             for (int i = 0; i < iterable.length; i++)
             {
+                auto loopState = _context.data["loop"];
+                loopState.checkNodeType(UniNode.Tag.mapping, node.pos);
                 _context.data.getMapping["loop"]["index"] = UniNode(i + 1);
                 _context.data.getMapping["loop"]["index0"] = UniNode(i);
                 _context.data.getMapping["loop"]["revindex"] = UniNode(iterable.length - i);
@@ -1072,5 +1074,6 @@ unittest
     assertThrown!JinjaRenderException(renderData("{% set data = [1] %}{{ data[{}] }}"));
     assertThrown!JinjaRenderException(renderData("{% set items = [1] %}{{ items[-1] }}"));
     assertThrown!JinjaRenderException(renderData("{% for x in [1] %}{{ cycle({}, 'a') }}{% endfor %}"));
+    assertThrown!JinjaRenderException(renderData("{% for loop in [1, 2] %}{{ loop }}{% endfor %}"));
     assert(renderData("{% for x in [1, 2] %}{{ loop.cycle('a', 'b') }}{% endfor %}") == "ab");
 }
