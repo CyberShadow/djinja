@@ -983,7 +983,7 @@ private:
                 else if (_context.hasMacro(filter.name))
                     curr = visitMacro(filter.name, args);
                 else
-                    assert(0);
+                    assertJinja(0, "Undefined filter %s".fmt(filter.name));
 
                 curr.toStringType;
             }
@@ -1073,6 +1073,7 @@ unittest
 
     assertThrown!JinjaRenderException(renderData("{% set data = [1] %}{{ data[{}] }}"));
     assertThrown!JinjaRenderException(renderData("{% set items = [1] %}{{ items[-1] }}"));
+    assertThrown!JinjaRenderException(renderData("{% filter absent %}text{% endfilter %}"));
     assertThrown!JinjaRenderException(renderData("{% for x in [1] %}{{ cycle({}, 'a') }}{% endfor %}"));
     assertThrown!JinjaRenderException(renderData("{% for loop in [1, 2] %}{{ loop }}{% endfor %}"));
     assert(renderData("{% for x in [1, 2] %}{{ loop.cycle('a', 'b') }}{% endfor %}") == "ab");
