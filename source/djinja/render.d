@@ -586,7 +586,7 @@ class Render : IVisitor
                     break;
 
                 default:
-                    assertJinja(0, "Unknown attribute %s for %s".fmt(key.toString, node.name, node.subIdents[$-1].pos));
+                    assertJinja(0, "Unknown attribute %s for %s".fmt(key.toString, node.name), node.subIdents[$-1].pos);
             }
         }
     }
