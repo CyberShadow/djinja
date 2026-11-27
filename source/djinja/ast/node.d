@@ -377,6 +377,15 @@ class DictNode : Node
 }
 
 
+class CallArgsNode : DictNode
+{
+    this(Position pos, Node[string] dict)
+    {
+        super(pos, dict);
+    }
+}
+
+
 class SetNode : Node
 {
     Node[] assigns;

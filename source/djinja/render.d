@@ -480,6 +480,7 @@ class Render : IVisitor
 
                 // Call of function
                 case mapping:
+                    assertJinja((cast(CallArgsNode) sub) !is null, "Mapping cannot be used as a selector", sub.pos);
                     auto name = key["name"].get!string;
 
                     if (curr.tag != UniNode.Tag.nil)
@@ -1055,4 +1056,14 @@ bool has(FormArg[] arr, string name)
         if (a.name == name)
             return true;
     return false;
+}
+
+
+unittest
+{
+    import djinja.djinja : renderData;
+    import std.exception : assertThrown;
+
+    assertThrown!JinjaRenderException(renderData("{% set data = [1] %}{{ data[{}] }}"));
+    assert(renderData("{% for x in [1, 2] %}{{ loop.cycle('a', 'b') }}{% endfor %}") == "ab");
 }

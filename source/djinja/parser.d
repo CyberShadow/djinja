@@ -1070,7 +1070,7 @@ private:
         callDict["varargs"] = new ListNode(pos, varargs);
         callDict["kwargs"] = new DictNode(pos, kwargs);
 
-        return new DictNode(pos, callDict);
+        return new CallArgsNode(pos, callDict);
     }
 
     /**
