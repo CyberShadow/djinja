@@ -189,6 +189,7 @@ class Render : IVisitor
 
         string          _renderedResult;
         bool            _isExtended;
+        size_t          _renderDepth;
     }
 
     this(TemplateNode root)
@@ -899,8 +900,12 @@ private:
 
     void tryAccept(Node node)
     {
-        if (!_isExtended)
-            node.accept(this);
+        if (_isExtended)
+            return;
+        assertJinja(_renderDepth < 256, "Template render nesting limit exceeded", node.pos);
+        ++_renderDepth;
+        scope (exit) --_renderDepth;
+        node.accept(this);
     }
 
 
@@ -1075,6 +1080,7 @@ unittest
     assertThrown!JinjaRenderException(renderData("{% set items = [1] %}{{ items[-1] }}"));
     assertThrown!JinjaRenderException(renderData("{% filter absent %}text{% endfilter %}"));
     assertThrown!JinjaRenderException(renderData("{% for x in [1] %}{{ cycle({}, 'a') }}{% endfor %}"));
+    assertThrown!JinjaRenderException(renderData("{% macro again() %}{{ again() }}{% endmacro %}{{ again() }}"));
     assertThrown!JinjaRenderException(renderData("{% for loop in [1, 2] %}{{ loop }}{% endfor %}"));
     assert(renderData("{% for x in [1, 2] %}{{ loop.cycle('a', 'b') }}{% endfor %}") == "ab");
 }
