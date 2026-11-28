@@ -179,6 +179,47 @@ unittest
 
 unittest
 {
+    import std.exception : assertThrown;
+    import djinja.djinja : renderData;
+    import djinja.exception : JinjaRenderException;
+
+    assertRender("{{ 'ÄÉΩ' | lower }}", "äéω");
+    assertRender("{{ lower('ABC') }}", "abc");
+
+    assertRender("{{ 'banana' | replace('a', 'o') }}", "bonono");
+    assertRender("{{ 'banana' | replace('a', 'o', 2) }}", "bonona");
+    assertRender("{{ 'banana' | replace('a', 'o', 0) }}", "banana");
+    assertRender("{{ 'banana' | replace('a', 'o', -2) }}", "bonono");
+    assertRender("{{ 'é猫' | replace('', '-') }}", "-é-猫-");
+    assertRender("{{ 'é猫' | replace('', '-', 1) }}", "-é猫");
+    assertRender("{{ '猫と猫' | replace('猫', '犬', count=1) }}", "犬と猫");
+    assertRender("{{ replace('banana', 'a', 'o') }}", "bonono");
+
+    string lines = "one\n\ntwo";
+    string trailing = "one\n";
+    string crlf = "one\r\ntwo";
+    assertRender!(lines)("{{ lines | indent }}", "one\n\n    two");
+    assertRender!(lines)("{{ lines | indent(2) }}", "one\n\n  two");
+    assertRender!(lines)("{{ lines | indent('> ') }}", "one\n\n> two");
+    assertRender!(lines)("{{ lines | indent(first=true) }}", "    one\n\n    two");
+    assertRender!(lines)("{{ lines | indent(blank=true) }}", "one\n    \n    two");
+    assertRender!(trailing)("{{ trailing | indent }}", "one\n");
+    assertRender("{{ 'one' | indent }}", "one");
+    assertRender("{{ '' | indent }}", "");
+    assertRender!(crlf)("{{ crlf | indent(2) }}", "one\n  two");
+    assertRender("{{ indent('one', 2, first=true) }}", "  one");
+    assertThrown!JinjaRenderException(renderData("{{ 'one' | indent(2.5) }}"));
+
+    string padded = " \t\none  two\tthree\r\n ";
+    string controls = "\x1c\x1dA\x1e\x1f";
+    assertRender!(padded)("{{ padded | trim }}", "one  two\tthree");
+    assertRender!(controls)("{{ controls | trim }}", "A");
+    assertRender("{{ 'xyhelloxyworldyx' | trim('xy') }}", "helloxyworld");
+    assertRender("{{ trim(' one ') }}", "one");
+}
+
+unittest
+{
     assertRender("{{ 1 if true  else 2}}", "1");
     assertRender("{{ 1 if false else 2}}", "2");
 
