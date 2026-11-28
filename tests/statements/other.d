@@ -3,6 +3,14 @@ module tests.statements.other_;
 private
 {
     import tests.asserts;
+    import djinja.djinja : JinjaConfig, loadData, render;
+}
+
+
+private void assertConfiguredRender(JinjaConfig config)(string tmpl, string expected)
+{
+    auto result = render(loadData!config(tmpl));
+    assert(expected == result, "Expected `"~expected~"`, got `"~result~"`");
 }
 
 
@@ -35,10 +43,24 @@ unittest
         "[0, 1, 2, 3, 4, 5]");
 }
 
+// Hashes are ordinary text by default.
+unittest
+{
+    enum text = "# Heading\n## Sub\n  # indented\nfoo # bar ## baz";
+    assertRender(text, text);
+}
+
+unittest
+{
+    assertRender("# Heading {{ 1 }}\n## Sub\n  # indented\nfoo # {{ 2 }} ## baz",
+                 "# Heading 1\n## Sub\n  # indented\nfoo # 2 ## baz");
+}
+
 // Inline statements
 unittest
 {
-    assertRender(
+    enum JinjaConfig config = { stmtOpInline: "#", cmntOpInline: "##" };
+    assertConfiguredRender!config(
 `       # macro bubbleSort(l) ## comment
             # for i in l.length.range
                 # for j in range(l.length - i - 1)
@@ -55,7 +77,7 @@ unittest
         "[0, 1, 2, 3, 4, 5]");
 
     // Multiline inline statements
-    assertRender(
+    assertConfiguredRender!config(
 `# set a = [\
             1, \
                \
@@ -65,4 +87,27 @@ unittest
           ] 
 {{ a }}`,
         "[1, 2, 3]");
+}
+
+// Custom inline prefixes
+unittest
+{
+    enum JinjaConfig config = { stmtOpInline: "%%", cmntOpInline: "%#" };
+    assertConfiguredRender!config("%% set value = 7\n%# Hidden\n# Heading {{ value }}",
+                                  "# Heading 7");
+}
+
+// Statement prefix enabled on its own
+unittest
+{
+    enum JinjaConfig config = { stmtOpInline: "%%" };
+    assertConfiguredRender!config("%% set value = 7\n## Sub\n{{ value }}",
+                                  "## Sub\n7");
+}
+
+// Comment prefix enabled on its own
+unittest
+{
+    enum JinjaConfig config = { cmntOpInline: "##" };
+    assertConfiguredRender!config("## Hidden\n# Heading {{ 7 }}", "# Heading 7");
 }

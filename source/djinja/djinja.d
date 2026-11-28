@@ -34,8 +34,8 @@ struct JinjaConfig
     string stmtOpEnd    = "%}";
     string cmntOpBegin  = "{#";
     string cmntOpEnd    = "#}";
-    string cmntOpInline = "##";
-    string stmtOpInline = "#";
+    string cmntOpInline = ""; // Empty disables line comments.
+    string stmtOpInline = ""; // Empty disables line statements.
 }
 
 

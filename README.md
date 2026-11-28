@@ -12,7 +12,7 @@ This library is an attempt to implement [Jinja2 template engine](http://jinja.po
 * Statements `{%` ... `%}`
 * Expressions `{{` ... `}}`
 * Comments `{#` ... `#}`
-* Line statements `#`, comments `##`
+* Configurable line statements and line comments
 
 ##### Variables:
 
@@ -241,9 +241,18 @@ struct JinjaConfig
     string stmtOpEnd    = "%}";
     string cmntOpBegin  = "{#";
     string cmntOpEnd    = "#}";
-    string cmntOpInline = "##";
-    string stmtOpInline = "#";
+    string cmntOpInline = "";
+    string stmtOpInline = "";
 }
+```
+
+Line statements and line comments are disabled by default, as in Jinja2.
+Set either prefix to enable the corresponding syntax.
+
+```d
+enum JinjaConfig cfg = { cmntOpInline: "##", stmtOpInline: "#" };
+auto tree = loadData!cfg("# set name = 'Jinja'\n{{ name }} ## comment");
+auto result = render(tree);
 ```
 
 ##### 2. Examples

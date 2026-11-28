@@ -89,8 +89,11 @@ struct Parser(Lexer)
                 {
                     if (_tokens[i+2] == Operator.Minus)
                         stripR = true;
-                    else if (_tokens[i+1].value == Lexer.stmtInline)
-                        stripInlineR = true;
+                    else
+                    {
+                        static if (Lexer.stmtInline.length)
+                            stripInlineR = _tokens[i+1].value == Lexer.stmtInline;
+                    }
                 }
 
                 auto str = _tokens[i].value;

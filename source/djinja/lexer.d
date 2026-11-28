@@ -293,9 +293,6 @@ struct Lexer(
     static assert(cmntOpBegin.length, "Comment begin operator can't be empty");
     static assert(cmntOpEnd.length, "Comment end operator can't be empty");
 
-    static assert(stmtOpInline.length, "Statement inline operator can't be empty");
-    static assert(cmntOpInline.length, "Comment inline operator can't be empty");
-
     //TODO check uniq
 
 
@@ -306,7 +303,8 @@ struct Lexer(
     {
         Position _beginPos;
         bool _isReadingRaw; // State of reading raw data
-        bool _isInlineStmt; // State of reading inline statement
+        static if (stmtOpInline.length)
+            bool _isInlineStmt; // State of reading inline statement
         string _str;
         string _filename;
         ulong _line, _column;
@@ -316,7 +314,6 @@ struct Lexer(
     {
         _str = str;
         _isReadingRaw = true;
-        _isInlineStmt = false;
         _filename = filename;
         _line = 1;
         _column = 1;
@@ -338,29 +335,32 @@ struct Lexer(
         skipWhitespaces();
         _beginPos = position();
 
-        // Check inline statement end
-        if (_isInlineStmt &&
-            (tryToSkipNewLine() || cmntOpInline == sliceOp!cmntOpInline))
+        static if (stmtOpInline.length)
         {
-            _isInlineStmt = false;
-            _isReadingRaw = true;
-            return Token(Type.StmtEnd, "\n", _beginPos);
-        }
-
-        // Allow multiline inline statements with '\'
-        while (true)
-        {
-            if (_isInlineStmt && front == '\\')
+            if (_isInlineStmt)
             {
-                pop();
-                if (!tryToSkipNewLine())
-                    return Token(Type.Unknown, "\\", _beginPos);
-            }
-            else
-                break;
+                bool ended = tryToSkipNewLine();
+                static if (cmntOpInline.length)
+                    ended = ended || cmntOpInline == sliceOp!cmntOpInline;
 
-            skipWhitespaces();
-            _beginPos = position();
+                if (ended)
+                {
+                    _isInlineStmt = false;
+                    _isReadingRaw = true;
+                    return Token(Type.StmtEnd, "\n", _beginPos);
+                }
+
+                // Allow multiline inline statements with '\'
+                while (front == '\\')
+                {
+                    pop();
+                    if (!tryToSkipNewLine())
+                        return Token(Type.Unknown, "\\", _beginPos);
+
+                    skipWhitespaces();
+                    _beginPos = position();
+                }
+            }
         }
 
         // Check begin operators
@@ -402,17 +402,23 @@ struct Lexer(
         }
 
         // Check begin inline operators
-        if (cmntOpInline == sliceOp!cmntOpInline)
+        static if (cmntOpInline.length)
         {
-            skipInlineComment();
-            _isReadingRaw = true;
-            return Token(Type.CmntInline, cmntOpInline, _beginPos);
+            if (cmntOpInline == sliceOp!cmntOpInline)
+            {
+                skipInlineComment();
+                _isReadingRaw = true;
+                return Token(Type.CmntInline, cmntOpInline, _beginPos);
+            }
         }
-        if (stmtOpInline == sliceOp!stmtOpInline)
+        static if (stmtOpInline.length)
         {
-            skipOp!stmtOpInline;
-            _isInlineStmt = true;
-            return Token(Type.StmtBegin, stmtOpInline, _beginPos);
+            if (stmtOpInline == sliceOp!stmtOpInline)
+            {
+                skipOp!stmtOpInline;
+                _isInlineStmt = true;
+                return Token(Type.StmtBegin, stmtOpInline, _beginPos);
+            }
         }
 
         // Trying to read non-ident operators
@@ -565,8 +571,9 @@ private:
             if (isFronNewLine)
             {
                 // Return for handling NL as StmtEnd
-                if (_isInlineStmt)
-                    return;
+                static if (stmtOpInline.length)
+                    if (_isInlineStmt)
+                        return;
                 tryToSkipNewLine();
                 continue;
             }
@@ -682,10 +689,12 @@ private:
                 return raw;
             if (cmntOpBegin == sliceOp!cmntOpBegin)
                 return raw;
-            if (stmtOpInline == sliceOp!stmtOpInline)
-                return raw;
-            if (cmntOpInline == sliceOp!cmntOpInline)
-                return raw;
+            static if (stmtOpInline.length)
+                if (stmtOpInline == sliceOp!stmtOpInline)
+                    return raw;
+            static if (cmntOpInline.length)
+                if (cmntOpInline == sliceOp!cmntOpInline)
+                    return raw;
             
             raw ~= pop();
         }

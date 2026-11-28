@@ -1,4 +1,4 @@
-## Checking context behavior
+{# Checking context behavior #}
 
 {%- macro print_a -%}
     {{ a }}
