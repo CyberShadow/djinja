@@ -78,10 +78,10 @@ string escape(string s)
 }
 
 
-string upper(string str)
+string upper(string s)
 {
     import std.uni : toUpper;
-    return str.toUpper;
+    return s.toUpper;
 }
 
 
@@ -181,25 +181,25 @@ string indent(string s, UniNode width = UniNode(4), bool first = false, bool bla
 }
 
 
-string trim(string s, Nullable!string chars = Nullable!string.init)
+string trim(string value, Nullable!string chars = Nullable!string.init)
 {
     import std.range.primitives : back, front, popBack, popFront;
     import std.string : strip;
     import std.uni : isWhite;
 
     if (!chars.isNull)
-        return s.strip(chars.get);
+        return value.strip(chars.get);
 
     bool isPythonWhitespace(dchar c)
     {
         return isWhite(c) || (c >= 0x1C && c <= 0x1F);
     }
 
-    while (s.length && isPythonWhitespace(s.front))
-        s.popFront();
-    while (s.length && isPythonWhitespace(s.back))
-        s.popBack();
-    return s;
+    while (value.length && isPythonWhitespace(value.front))
+        value.popFront();
+    while (value.length && isPythonWhitespace(value.back))
+        value.popBack();
+    return value;
 }
 
 

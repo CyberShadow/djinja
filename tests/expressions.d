@@ -171,6 +171,7 @@ unittest
     assertRender("{{ 'string'|upper }}", "STRING");
     assertRender("{{ undefinedVar | d | upper }}", "");
     assertRender("{{ undefinedVar | d('undefined') | upper }}", "UNDEFINED");
+    assertRender("{{ upper(s='string') }}", "STRING");
     assertRender("{{ 1 ~ (1>2) ~ 'str' ~ [1] }}", "1falsestr[1]");
     assertRender("{{ 1 ~  1>2  ~ 'str' ~ [1] }}", "false");
 
@@ -219,6 +220,8 @@ unittest
     assertRender!(controls)("{{ controls | trim }}", "A");
     assertRender("{{ 'xyhelloxyworldyx' | trim('xy') }}", "helloxyworld");
     assertRender("{{ trim(' one ') }}", "one");
+    assertRender("{{ trim(value=' one ') }}", "one");
+    assertRender("{{ trim(value='xyonexy', chars='xy') }}", "one");
 }
 
 unittest
