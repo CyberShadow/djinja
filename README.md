@@ -255,7 +255,23 @@ auto tree = loadData!cfg("# set name = 'Jinja'\n{{ name }} ## comment");
 auto result = render(tree);
 ```
 
-##### 2. Examples
+##### 2. Parameter names
+
+Template keyword arguments match D parameter names. Use `@jinjaName` to expose
+a parameter under another name, such as a D keyword:
+
+```d
+string wrap(string s, @jinjaName("delegate") string delegate_)
+{
+    return delegate_ ~ s ~ delegate_;
+}
+
+auto result = renderData!(wrap)("{{ wrap('a', delegate='*') }}"); // *a*
+```
+
+The special `varargs` and `kwargs` parameters can't be renamed.
+
+##### 3. Examples
 
 ```d
 import std.stdio;

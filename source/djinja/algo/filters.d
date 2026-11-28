@@ -93,8 +93,8 @@ string lower(string s)
 }
 
 
-// The wrapper exposes the replacement keyword as new_ because new is reserved in D.
-string replace(string s, string old, string new_, Nullable!long count = Nullable!long.init)
+string replace(string s, string old, @jinjaName("new") string new_,
+        Nullable!long count = Nullable!long.init)
 {
     import std.array : appender;
     import std.string : indexOf;

@@ -194,6 +194,9 @@ unittest
     assertRender("{{ 'é猫' | replace('', '-', 1) }}", "-é猫");
     assertRender("{{ '猫と猫' | replace('猫', '犬', count=1) }}", "犬と猫");
     assertRender("{{ replace('banana', 'a', 'o') }}", "bonono");
+    assertRender("{{ 'aaa'|replace('a', new='b') }}", "bbb");
+    assertRender("{{ 'aaa'|replace(old='a', new='b', count=2) }}", "bba");
+    assertException("{{ 'aaa'|replace('a', new_='b') }}");
 
     string lines = "one\n\ntwo";
     string trailing = "one\n";
@@ -224,6 +227,20 @@ unittest
     assertRender("{{ 1 if false else 2}}", "2");
 
     assertRender("{{ '!' ~ (undefVar if undefVar is defined else 'a') ~ '!' }}", "!a!");
+}
+
+unittest
+{
+    import djinja : jinjaName;
+
+    string wrap(string s, @jinjaName("delegate") string delegate_)
+    {
+        return delegate_ ~ s ~ delegate_;
+    }
+
+    assertRender!(wrap)("{{ wrap('a', delegate='*') }}", "*a*");
+    assertRender!(wrap)("{{ wrap('a', '*') }}", "*a*");
+    assertException!(wrap)("{{ wrap('a', delegate_='*') }}");
 }
 
 unittest

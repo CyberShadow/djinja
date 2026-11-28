@@ -14,9 +14,10 @@ module djinja.algo.wrapper;
 
 private
 {
-    import std.algorithm : min;
+    import std.algorithm : count, min;
     import std.format : fmt = format;
     import std.functional : toDelegate;
+    import std.meta : Filter;
     import std.traits;
     import std.typecons : Tuple;
     import std.string : join;
@@ -29,6 +30,16 @@ private
 alias Function = UniNode delegate(UniNode);
 
 
+/// Parameter UDA overriding the name exposed to templates, e.g. for D keywords.
+struct jinjaName
+{
+    string name;
+}
+
+
+private enum isJinjaName(alias attr) = is(typeof(attr) == jinjaName);
+
+
 template wrapper(alias F)
     if (isSomeFunction!F)
 {
@@ -37,6 +48,41 @@ template wrapper(alias F)
     alias ParameterDefs = ParameterDefaults!F;
     alias RT = ReturnType!F;
     alias PT = Tuple!ParameterTypes;
+
+    alias NameOverrides(size_t i) =
+        Filter!(isJinjaName, __traits(getAttributes, ParameterTypes[i .. i + 1]));
+
+    // Parameter names as seen by the template author
+    enum string[] ParameterNames = () {
+        string[] names;
+        static foreach (i; 0 .. PT.length)
+        {
+            static assert(NameOverrides!i.length <= 1,
+                    "Multiple jinjaName on parameter `%s` of function `%s`"
+                        .fmt(ParameterIdents[i], fullyQualifiedName!F));
+            static if (NameOverrides!i.length)
+                names ~= NameOverrides!i[0].name;
+            else
+                names ~= ParameterIdents[i];
+        }
+        return names;
+    }();
+
+    static foreach (i; 0 .. PT.length)
+    {
+        static if (NameOverrides!i.length)
+        {
+            static assert(ParameterIdents[i] != "varargs" && ParameterIdents[i] != "kwargs",
+                    "jinjaName can't rename special parameter `%s` of function `%s`"
+                        .fmt(ParameterIdents[i], fullyQualifiedName!F));
+            static assert(ParameterNames[i] != "varargs" && ParameterNames[i] != "kwargs",
+                    "Reserved jinjaName `%s` in function `%s`"
+                        .fmt(ParameterNames[i], fullyQualifiedName!F));
+            static assert(ParameterNames[].count(ParameterNames[i]) == 1,
+                    "Duplicate parameter name `%s` in function `%s`"
+                        .fmt(ParameterNames[i], fullyQualifiedName!F));
+        }
+    }
 
 
     Function wrapper()
@@ -52,15 +98,14 @@ template wrapper(alias F)
 
             foreach(i, def; ParameterDefs)
             {
-                enum key = ParameterIdents[i];
-                static if (key == "varargs")
+                static if (ParameterIdents[i] == "varargs")
                     args[i] = UniNode.emptySequence;
-                else static if (key == "kwargs")
+                else static if (ParameterIdents[i] == "kwargs")
                     args[i] = UniNode.emptyMapping;
                 else static if (!is(def == void))
                     args[i] = def;
                 else
-                    filled[key] = false;
+                    filled[ParameterNames[i]] = false;
             }
 
             void fillArg(size_t idx, PType)(string key, UniNode val)
@@ -88,8 +133,8 @@ template wrapper(alias F)
                 {
                     if (!isVarargs)
                     {
-                        fillArg!(i, ParameterTypes[i])(ParameterIdents[i], params["varargs"][i]);
-                        filled[ParameterIdents[i]] = true;
+                        fillArg!(i, ParameterTypes[i])(ParameterNames[i], params["varargs"][i]);
+                        filled[ParameterNames[i]] = true;
                     }
                     else
                         varargs ~= params["varargs"][i];
@@ -102,12 +147,12 @@ template wrapper(alias F)
                     varargs ~= params["varargs"][i];
 
             bool[string] kwargsFilled;
-            static foreach(i, key; ParameterIdents)
+            static foreach(i, key; ParameterNames)
             {
                 if (key in params["kwargs"])
                 {
                     fillArg!(i, ParameterTypes[i])(key, params["kwargs"][key]);
-                    filled[ParameterIdents[i]] = true;
+                    filled[key] = true;
                     kwargsFilled[key] = true;
                 }
             }

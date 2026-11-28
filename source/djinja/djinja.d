@@ -12,6 +12,8 @@
 
 module djinja.djinja;
 
+public import djinja.algo.wrapper : jinjaName;
+
 private
 {
     import std.meta;
