@@ -14,6 +14,34 @@ private void assertConfiguredRender(JinjaConfig config)(string tmpl, string expe
 }
 
 
+// Template-initiated file loading can be disabled.
+unittest
+{
+    import djinja.exception : JinjaParserException;
+    import std.algorithm.searching : canFind;
+
+    enum JinjaConfig config = { allowFileLoading: false };
+
+    void assertFileLoadingDisabled(string tag, string tmpl)
+    {
+        try
+            loadData!config(tmpl);
+        catch (JinjaParserException error)
+        {
+            assert(error.msg.canFind(tag) && error.msg.canFind("disabled"), error.msg);
+            return;
+        }
+        assert(0, "Expected file loading to be disabled for: " ~ tmpl);
+    }
+
+    assertFileLoadingDisabled("include", `{% include "./tests/files/raw.txt" %}`);
+    assertFileLoadingDisabled("import", `{% import "./tests/files/test.dj" %}`);
+    assertFileLoadingDisabled("from", `{% from "./tests/files/test.dj" import test %}`);
+    assertFileLoadingDisabled("extends", `{% extends "./tests/files/template.dj" %}`);
+    assertFileLoadingDisabled("include", `{% include "notexisting.txt" ignore missing %}`);
+}
+
+
 // Whitespace control
 unittest
 {

@@ -38,6 +38,7 @@ struct JinjaConfig
     string cmntOpEnd    = "#}";
     string cmntOpInline = ""; // Empty disables line comments.
     string stmtOpInline = ""; // Empty disables line statements.
+    bool allowFileLoading = true; // Allow include/import/extends to read files.
 }
 
 
@@ -55,7 +56,7 @@ TemplateNode loadData(JinjaConfig config = defaultConfig)(string tmpl)
                             config.cmntOpInline
                         );
 
-    Parser!JinjaLexer parser;
+    Parser!(JinjaLexer, config.allowFileLoading) parser;
     return parser.parseTree(tmpl);
 }
 
@@ -74,7 +75,7 @@ TemplateNode loadFile(JinjaConfig config = defaultConfig)(string path)
                             config.cmntOpInline
                         );
 
-    Parser!JinjaLexer parser;
+    Parser!(JinjaLexer, config.allowFileLoading) parser;
     return parser.parseTreeFromFile(path);
 }
 

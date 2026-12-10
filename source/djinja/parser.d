@@ -32,7 +32,7 @@ private
 }
 
 
-struct Parser(Lexer)
+struct Parser(Lexer, bool allowFileLoading)
 {
     struct ParserState
     {
@@ -493,8 +493,16 @@ private:
     }
 
 
+    void requireFileLoading()
+    {
+        static if (!allowFileLoading)
+            assertJinja(false, "`%s` is disabled: templates cannot load files".fmt(front.value), front.pos);
+    }
+
+
     ImportNode parseImport()
     {
+        requireFileLoading();
         auto pos = front.pos;
         pop(Keyword.Import);
         auto path = pop(Type.String).value.absolute;
@@ -524,6 +532,7 @@ private:
 
     ImportNode parseImportFrom()
     {
+        requireFileLoading();
         auto pos = front.pos;
         pop(Keyword.From);
         auto path = pop(Type.String).value.absolute;
@@ -577,6 +586,7 @@ private:
 
     IncludeNode parseInclude()
     {
+        requireFileLoading();
         auto pos = front.pos;
         pop(Keyword.Include);
 
@@ -634,6 +644,7 @@ private:
 
     ExtendsNode parseExtends()
     {
+        requireFileLoading();
         auto pos = front.pos;
         pop(Keyword.Extends);
         auto path = pop(Type.String).value.absolute;

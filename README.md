@@ -243,6 +243,7 @@ struct JinjaConfig
     string cmntOpEnd    = "#}";
     string cmntOpInline = "";
     string stmtOpInline = "";
+    bool allowFileLoading = true;
 }
 ```
 
@@ -253,6 +254,15 @@ Set either prefix to enable the corresponding syntax.
 enum JinjaConfig cfg = { cmntOpInline: "##", stmtOpInline: "#" };
 auto tree = loadData!cfg("# set name = 'Jinja'\n{{ name }} ## comment");
 auto result = render(tree);
+```
+
+Set `allowFileLoading` to `false` to reject `include`, `import`,
+`from ... import`, and `extends` when the template is parsed.
+An explicit `loadFile` call can still read the top-level template.
+
+```d
+enum JinjaConfig cfg = { allowFileLoading: false };
+auto tree = loadData!cfg(`{% include "page.dj" %}`); // throws JinjaParserException
 ```
 
 ##### 2. Parameter names
