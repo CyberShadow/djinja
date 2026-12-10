@@ -78,6 +78,69 @@ unittest
 }
 
 
+unittest
+{
+    // Each omitted macro argument gets a fresh mapping.
+    assertRender(
+            `{% macro bump(d={}) %}` ~
+                `{% set d.x = 1 + (d.x if 'x' in d else 0) %}{{ d.x }}` ~
+            `{% endmacro %}` ~
+            `{{ bump() }}{{ bump() }}`
+            ,
+            `11`
+        );
+
+    // Repeated invocations of the same caller each get a fresh mapping.
+    assertRender(
+            `{% macro twice() %}{{ caller() }}{{ caller() }}{% endmacro %}` ~
+            `{% call(d={}) twice() %}` ~
+                `{% set d.x = 1 + (d.x if 'x' in d else 0) %}{{ d.x }}` ~
+            `{% endcall %}`
+            ,
+            `11`
+        );
+}
+
+
+unittest
+{
+    // A macro default sees its defining scope at invocation and earlier parameters.
+    assertRender(
+            `{% set offset = 1 %}` ~
+            `{% macro add(a, b=a + offset) %}{{ b }}{% endmacro %}` ~
+            `{% set offset = 2 %}` ~
+            `{% with %}{% set offset = 10 %}{{ add(3) }}{% endwith %}`
+            ,
+            `5`
+        );
+
+    // A caller default resolves names where the call block was defined.
+    assertRender(
+            `{% macro invoke() %}{% set offset = 10 %}{{ caller(3) }}{% endmacro %}` ~
+            `{% set offset = 2 %}` ~
+            `{% call(a, b=a + offset) invoke() %}{{ b }}{% endcall %}`
+            ,
+            `5`
+        );
+
+    // Supplying the macro argument skips an expression that would fail.
+    assertRender(
+            `{% macro show(a=unknown.value) %}{{ a }}{% endmacro %}` ~
+            `{{ show(a=7) }}`
+            ,
+            `7`
+        );
+
+    // Supplying the caller argument also skips its default expression.
+    assertRender(
+            `{% macro invoke() %}{{ caller(7) }}{% endmacro %}` ~
+            `{% call(a=unknown.value) invoke() %}{{ a }}{% endcall %}`
+            ,
+            `7`
+        );
+}
+
+
 // Extended behavior
 unittest
 {
@@ -110,4 +173,72 @@ unittest
             , 
             `false` ~ `true`
         );
+}
+
+
+unittest
+{
+    // All formals shadow the defining scope before any default is evaluated.
+    assertRender(
+            `{% set a=9 %}{% macro m(a=a) %}[{{ a }}]{% endmacro %}{{ m() }}`,
+            "[]");
+    assertRender(
+            `{% set b=9 %}{% macro m(a=b,b=2) %}[{{ a }}][{{ b }}]{% endmacro %}` ~
+            `{{ m() }}|{{ m(b=3) }}|{{ m(b=unknown) }}`,
+            "[][2]|[3][3]|[][]");
+    assertRender(
+            `{% set b=9 %}{% macro m() %}{{ caller() }}{% endmacro %}` ~
+            `{% call(a=b,b=2) m() %}[{{ a }}][{{ b }}]{% endcall %}`,
+            "[][2]");
+}
+
+
+unittest
+{
+    assertRender(
+            `{% set varargs='V' %}{% set kwargs='K' %}` ~
+            `{% macro m(a=varargs,b=kwargs) %}[{{ a }}][{{ b }}]{% endmacro %}{{ m() }}`,
+            "[V][K]");
+    assertRender(
+            `{% set varargs='V' %}{% set kwargs='K' %}` ~
+            `{% macro m() %}{{ caller() }}{% endmacro %}` ~
+            `{% call(a=varargs,b=kwargs) m() %}[{{ a }}][{{ b }}]{% endcall %}`,
+            "[V][K]");
+    assertRender(
+            `{% macro caller() %}{% endmacro return 'outer' %}` ~
+            `{% macro m(a=caller()) %}[{{ a }}]{% endmacro %}` ~
+            `{% call m() %}INNER{% endcall %}`,
+            "[outer]");
+}
+
+
+unittest
+{
+    // Omitted formals with implicit body bindings stay undefined during defaults.
+    assertRender(
+            `{% set varargs='V' %}{% set kwargs='K' %}` ~
+            `{% macro m(varargs, kwargs, a=varargs, b=kwargs) %}` ~
+                `[{{ a }}][{{ b }}][{{ varargs }}][{{ kwargs }}]` ~
+            `{% endmacro %}{{ m() }}`,
+            "[][][[]][{}]");
+    assertRender(
+            `{% set varargs='V' %}{% set kwargs='K' %}` ~
+            `{% macro m() %}{{ caller() }}{% endmacro %}` ~
+            `{% call(varargs, kwargs, a=varargs, b=kwargs) m() %}` ~
+                `[{{ a }}][{{ b }}][{{ varargs }}][{{ kwargs }}]` ~
+            `{% endcall %}`,
+            "[][][[]][{}]");
+}
+
+
+unittest
+{
+    import djinja.djinja : loadData;
+    import djinja.exception : JinjaParserException;
+    import std.exception : assertThrown;
+
+    assertThrown!JinjaParserException(loadData(`{% macro m(a=1,a=2) %}{% endmacro %}`));
+    assertThrown!JinjaParserException(loadData(`{% macro m(a,a=2) %}{% endmacro %}`));
+    assertThrown!JinjaParserException(loadData(
+            `{% macro m() %}{{ caller() }}{% endmacro %}{% call(a=1,a=2) m() %}{% endcall %}`));
 }

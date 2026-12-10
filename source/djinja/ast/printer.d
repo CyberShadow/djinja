@@ -253,14 +253,16 @@ class Printer : NullVisitor
 
         print("Then:");
         _tab++;
-        node.then.accept(this);
+        foreach (child; node.then)
+            child.accept(this);
         _tab--;
 
-        if (node.other)
+        if (node.other.length)
         {
             print("Else:");
             _tab++;
-            node.other.accept(this);
+            foreach (child; node.other)
+                child.accept(this);
             _tab--;
         }
         else

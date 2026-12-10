@@ -30,7 +30,7 @@ Function[string] globalFunctions()
             "range": toDelegate(&range),
             "length": wrapper!length,
             "count": wrapper!length,
-            "namespace": wrapper!namespace,
+            "namespace": toDelegate(&callNamespace),
         ];
 }
 
@@ -75,4 +75,14 @@ long length(UniNode value)
 UniNode namespace(UniNode kwargs)
 {
     return kwargs;
+}
+
+
+private UniNode callNamespace(UniNode params)
+{
+    assertJinja(params["varargs"].length == 0, "namespace() takes only keyword arguments");
+    auto result = newMapping;
+    foreach (string key, UniNode value; params["kwargs"])
+        result[key] = value;
+    return result;
 }

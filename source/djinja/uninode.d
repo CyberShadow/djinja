@@ -403,3 +403,68 @@ unittest
     assert(binary!(Operator.DivInt)(value, UniNode(2)).get!long == 3);
     assert(binary!(Operator.Rem)(value, UniNode(2)).get!long == 1);
 }
+
+
+/**
+  * Returns an empty mapping with allocated storage.
+  * D allocates an AA on its first insert, so copies of a null-AA mapping
+  * would not share later writes. Allocate up front so they do.
+  */
+UniNode newMapping()
+{
+    auto result = UniNode.emptyMapping;
+    result[""] = UniNode(null);
+    result.remove("");
+    return result;
+}
+
+
+/**
+  * Copies `n` so that the copy shares no sequence or mapping storage with it.
+  * Container aliases and cycles are preserved within the copy. Sequence
+  * identity is the full slice (pointer and length).
+  * `text` and `raw` hold immutable data and are shared.
+  */
+UniNode deepCopy(UniNode n)
+{
+    UniNode[Tuple!(UniNode*, size_t)] sequences;
+    UniNode[const(void)*] mappings;
+
+    UniNode copy(UniNode value)
+    {
+        switch (value.tag) with (UniNode.Tag)
+        {
+            case sequence:
+                auto items = value.getSequence;
+                if (!items.length)
+                    return UniNode.emptySequence;
+                auto identity = tuple(items.ptr, items.length);
+                if (auto existing = identity in sequences)
+                    return *existing;
+
+                auto result = UniNode(new UniNode[items.length]);
+                // Record the destination before following any back-references.
+                sequences[identity] = result;
+                auto target = result.getSequence;
+                foreach (i, item; items)
+                    target[i] = copy(item);
+                return result;
+            case mapping:
+                auto identity = cast(const(void)*) value.getMapping;
+                if (identity is null)
+                    return newMapping;
+                if (auto existing = identity in mappings)
+                    return *existing;
+
+                auto result = newMapping;
+                mappings[identity] = result;
+                foreach (string key, UniNode item; value)
+                    result[key] = copy(item);
+                return result;
+            default:
+                return value;
+        }
+    }
+
+    return copy(n);
+}

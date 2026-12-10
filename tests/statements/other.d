@@ -149,3 +149,20 @@ unittest
 {
     assertRender(`{% set xs = [3, 1, 2] %}{{ xs|sort }}{{ xs }}`, "[1, 2, 3][3, 1, 2]");
 }
+
+
+unittest
+{
+    import djinja.exception : JinjaRenderException;
+    import djinja.render : Render;
+    import djinja.uninode : UniNode;
+    import std.exception : assertThrown;
+
+    auto renderer = new Render(loadData(
+            `{% macro m(x=seed.value) %}{{ x }}{% endmacro %}` ~
+            `prefix|{% filter upper %}{{ m() }}{% endfilter %}|suffix`));
+    assertThrown!JinjaRenderException(renderer.render(UniNode(["seed": UniNode.emptyMapping])));
+    auto data = UniNode(["seed": UniNode(["value": UniNode("Mixed")])]);
+    auto result = renderer.render(data);
+    assert(result == "prefix|MIXED|suffix", result);
+}

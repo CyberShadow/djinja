@@ -32,32 +32,13 @@ private
 
 
 
-struct FormArg
-{
-    string name;
-    Nullable!UniNode def;
-
-    this (string name)
-    {
-        this.name = name;
-        this.def = Nullable!UniNode.init;
-    }
-
-    this (string name, UniNode def)
-    {
-        this.name = name;
-        this.def = Nullable!UniNode(def);
-    }
-}
-
-
 struct Macro
 {
-    FormArg[] args;
+    Arg[] args;
     Nullable!Context context;
     Nullable!Node block;
 
-    this(FormArg[] args, Context context, Node block)
+    this(Arg[] args, Context context, Node block)
     {
         this.args = args;
         this.context = context.toNullable;
@@ -111,15 +92,6 @@ class Context
         return this;
     }
 
-    bool has(string name)
-    {
-        if (name in data)
-            return true;
-        if (prev is null)
-            return false;
-        return prev.has(name);
-    }
-    
     UniNode get(string name)
     {
         if (name in data)
@@ -225,11 +197,22 @@ class Render : IVisitor
 
     string render(UniNode data)
     {
-        _context = new Context(_rootContext, data);
+        scope (exit)
+        {
+            _context = null;
+            _globalContext = null;
+            _dataStack = null;
+            _appliedFilters = null;
+            _extends = null;
+            _renderedResult = null;
+            _isExtended = false;
+            _renderDepth = 0;
+        }
+
+        _context = new Context(_rootContext, data.deepCopy);
         _globalContext = _context;
 
         _extends = [_root];
-        _isExtended = false;
 
         _renderedResult = "";
         if (_root !is null)
@@ -530,22 +513,13 @@ class Render : IVisitor
     {
         auto expr = pop();
 
-        // TODO: check flag of set scope
-        if (!_context.has(node.name))
+        if (!node.subIdents.length)
         {
-            if (node.subIdents.length)
-                assertJinja(0, "Unknow variable %s".fmt(node.name), node.pos);
             _context.data[node.name] = expr;
             return;
         }
 
         UniNode* curr = _context.getPtr(node.name);
-
-        if (!node.subIdents.length)
-        {
-            (*curr) = expr;
-            return;
-        }
 
         auto lastPos = node.pos;
         for(int i = 0; i < cast(long)(node.subIdents.length) - 1; i++)
@@ -627,13 +601,13 @@ class Render : IVisitor
 
     override void visit(DictNode node)
     {
-        UniNode[string] dict;
+        auto dict = newMapping;
         foreach (key, value; node.dict)
         {
             tryAccept(value);
             dict[key] = pop();
         }
-        push(UniNode(dict));
+        push(dict);
     }
 
     override void visit(IfNode node)
@@ -643,14 +617,8 @@ class Render : IVisitor
         auto cond = pop();
         cond.toBoolType;
 
-        if (cond.get!bool)
-        {
-            tryAccept(node.then);
-        }
-        else if (node.other)
-        {
-            tryAccept(node.other);
-        }
+        foreach (child; cond.get!bool ? node.then : node.other)
+            tryAccept(child);
     }
 
     override void visit(ForNode node)
@@ -797,39 +765,13 @@ class Render : IVisitor
 
     override void visit(MacroNode node)
     {
-        FormArg[] args;
-
-        foreach(arg; node.args)
-        {
-            if (arg.defaultExpr.isNull)
-                args ~= FormArg(arg.name);
-            else
-            {
-                tryAccept(arg.defaultExpr.get());
-                args ~= FormArg(arg.name, pop());
-            }
-        }
-
-        _context.macros[node.name] = Macro(args, _context, node.block.get());
+        _context.macros[node.name] = Macro(node.args, _context, node.block.get());
     }
 
 
     override void visit(CallNode node)
     {
-        FormArg[] args;
-
-        foreach(arg; node.formArgs)
-        {
-            if (arg.defaultExpr.isNull)
-                args ~= FormArg(arg.name);
-            else
-            {
-                tryAccept(arg.defaultExpr.get());
-                args ~= FormArg(arg.name, pop());
-            }
-        }
-
-        auto caller = Macro(args, _context, node.block.get());
+        auto caller = Macro(node.formArgs, _context, node.block.get());
 
         tryAccept(node.factArgs.get());
         auto factArgs = pop();
@@ -944,10 +886,6 @@ private:
         UniNode[] varargs;
         UniNode[string] kwargs;
 
-        foreach(arg; macro_.args)
-            if (!arg.def.isNull)
-                _context.data[arg.name] = arg.def.get();
-
         for(int i = 0; i < args["varargs"].length; i++)
         {
             if (i < macro_.args.length)
@@ -964,12 +902,30 @@ private:
                 kwargs[key] = value;
         }
 
+        Arg[] omitted;
+        foreach (arg; macro_.args)
+        {
+            if (arg.name in _context.data)
+                continue;
+
+            _context.data[arg.name] = UniNode(null);
+            omitted ~= arg;
+        }
+
+        foreach (arg; omitted)
+        {
+            if (arg.defaultExpr.isNull)
+            {
+                assertJinja(arg.name == "varargs" || arg.name == "kwargs",
+                    "Missing value for argument `%s` in macro `%s`".fmt(arg.name, name));
+                continue;
+            }
+            tryAccept(arg.defaultExpr.get());
+            _context.data[arg.name] = pop();
+        }
+
         _context.data["varargs"] = UniNode(varargs);
         _context.data["kwargs"] = UniNode(kwargs);
-
-        foreach(arg; macro_.args)
-            if (arg.name !in _context.data)
-                assertJinja(0, "Missing value for argument `%s` in macro `%s`".fmt(arg.name, name));
 
         if (!caller.isNull)
             _context.macros["caller"] = caller.get();
@@ -1065,21 +1021,21 @@ private:
 
 void registerFunction(alias func)(Render render, string name)
 {
-    render._rootContext.functions[name] = wrapper!func;
+    auto call = wrapper!func;
+    render._rootContext.functions[name] = (UniNode params) => call(params).deepCopy;
 }
 
 
 void registerFunction(alias func)(Render render)
 {
-    enum name = __traits(identifier, func);
-    render._rootContext.functions[name] = wrapper!func;
+    registerFunction!func(render, __traits(identifier, func));
 }
 
 
 private:
 
 
-bool has(FormArg[] arr, string name)
+bool has(Arg[] arr, string name)
 {
     foreach(a; arr)
         if (a.name == name)

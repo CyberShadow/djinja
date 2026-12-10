@@ -64,15 +64,16 @@ Most of global functions / tests / filters are not implemented at the moment. Mu
 
 ##### Assignment scope behavior:
 
-Unlike original Jinja it is possible to set variables inside a block and have them show up outside of it. This means that the following example will work as expected.
+As in Jinja2, a plain `set` inside a block, loop or macro stays local to it.
+Use a `namespace` object to share state across scopes.
 
 ```jinja
-{% set iterated = false %}
+{% set ns = namespace(iterated=false) %}
 {% for item in seq %} {# non-empty sequence #}
     {{ item }}
-    {% set iterated = true %}
+    {% set ns.iterated = true %}
 {% endfor %}
-{% if not iterated %} did not iterate {% endif %} {# will not be printed (iterated == true) #}
+{% if not ns.iterated %} did not iterate {% endif %} {# will not be printed #}
 ```
 
 ### 3. Additional features
@@ -109,11 +110,11 @@ You can return value from user defined macros due to `return` keyword in `endmac
 
 ```jinja
 {% macro sum(numbers) %}
-    {% sum = 0 %}
+    {% set ns = namespace(total=0) %}
     {% for num in numbers %}
-        {% sum = sum + num %}
+        {% set ns.total = ns.total + num %}
     {% endfor %}
-{% endmacro return sum %}
+{% endmacro return ns.total %}
 
 {{ sum([1, 2, 3, 4]) * 10 }} {# 100 #}
 ```
@@ -124,11 +125,11 @@ Since macros can return value, you can use them as functions / filters / tests:
 
 ```jinja
 {% macro sum(numbers) %}
-    {% sum = 0 %}
+    {% set ns = namespace(total=0) %}
     {% for num in numbers %}
-        {% sum = sum + num %}
+        {% set ns.total = ns.total + num %}
     {% endfor %}
-{% endmacro return sum %}
+{% endmacro return ns.total %}
 
 {{ [0, 1, 2, 4] | sum }} {# 7 #}
 ```
@@ -153,11 +154,11 @@ It is possible to define macro inside another macro and inner macro has link to 
 {% endmacro %}
 ```
 ```jinja
-{% set counter = 0 -%}
+{% set c = namespace(n=0) -%}
 
 {%- macro inc() -%}
-    {% set counter = counter + 1 %}
-{%- endmacro return counter -%}
+    {% set c.n = c.n + 1 %}
+{%- endmacro return c.n -%}
 
 {{ inc() }} {# 1 #}
 {{ inc() }} {# 2 #}
@@ -325,6 +326,5 @@ void main()
 ### Todo list
 
 * Make a wrapper for UniNode that allows using macros as passed values
-* Add flag to config allowing override set behavior to its original one
 * Extend whitespace control behavior
 * Add more tests

@@ -329,18 +329,18 @@ private:
         auto cond = parseHighLevelExpression();
         pop(Type.StmtEnd);
 
-        auto then = parseStatementBlock();
+        auto then = parseStatementBlock().children;
 
         pop(Type.StmtBegin);
 
         switch (front.value) with (Keyword)
         {
             case ElIf:
-                auto other = parseIf();
+                Node[] other = [parseIf()];
                 return new IfNode(pos, cond, then, other);
             case Else:
                 pop(Keyword.Else, Type.StmtEnd);
-                auto other = parseStatementBlock();
+                auto other = parseStatementBlock().children;
                 pop(Type.StmtBegin, Keyword.EndIf, Type.StmtEnd);
                 return new IfNode(pos, cond, then, other);
             case EndIf:
@@ -681,11 +681,15 @@ private:
     Arg[] parseFormalArgs()
     {
         Arg[] args = [];
+        bool[string] seen;
         bool isVarargs = true;
 
         while(front.type != Type.EOF && front.type != Type.RParen)
         {
-            auto name = pop(Type.Ident).value;
+            auto token = pop(Type.Ident);
+            auto name = token.value;
+            assertJinja(name !in seen, "Duplicate formal argument `%s`".fmt(name), token.pos);
+            seen[name] = true;
             Node def = null;
 
             if (!isVarargs || front.type == Type.Operator && front.value == Operator.Assign)

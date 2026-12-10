@@ -297,9 +297,10 @@ class AssignableNode : Node
 
 class IfNode : Node
 {
-    Node cond, then, other;
+    Node cond;
+    Node[] then, other;
 
-    this(Position pos, Node cond, Node then, Node other)
+    this(Position pos, Node cond, Node[] then, Node[] other)
     {
         this.pos = pos;
         this.cond = cond;
