@@ -58,7 +58,7 @@ Most of global functions / tests / filters are not implemented at the moment. Mu
 
 * Implemented functions: `range`, `length`/`count`, `namespace`
 * Implemented test: `defined`, `undefined`, `number`, `list`, `dict`
-* Implemented filters: `default`/`d`, `escape`/`e`, `upper`, `sort`, `keys`
+* Implemented filters: `default`/`d`, `escape`/`e`, `upper`, `lower`, `replace`, `indent`, `trim`, `sort`, `keys`
 
 ### 2. Main differences
 
@@ -68,11 +68,11 @@ Unlike original Jinja it is possible to set variables inside a block and have th
 
 ```jinja
 {% set iterated = false %}
-{% for item in seq %} ## non-empty sequence
+{% for item in seq %} {# non-empty sequence #}
     {{ item }}
     {% set iterated = true %}
 {% endfor %}
-{% if not iterated %} did not iterate {% endif %} ## will not be printed (iterated == true)
+{% if not iterated %} did not iterate {% endif %} {# will not be printed (iterated == true) #}
 ```
 
 ### 3. Additional features
@@ -84,13 +84,13 @@ It is possible to set variable field and member of array:
 ```jinja
 {% set foo = {} %}
 {% set foo.bar = 10 %}
-{{ foo.bar }} ## 10
+{{ foo.bar }} {# 10 #}
 ```
 
 ```jinja
 {% set foos = [1, 2, 3] %}
 {% set foos[2] = 30 %}
-{{ foos }} ## [1, 2, 30]
+{{ foos }} {# [1, 2, 30] #}
 ```
 
 ##### 2. UFCS
@@ -99,8 +99,8 @@ It is possible to use Uniform Function Call Syntax for variables like in D:
 
 ```jinja
 {% set foo = [1, 1, 1, 1, 1] %}
-{{ range(length(foo)) }} ## [0, 1, 2, 3, 4]
-{{ foo.length.range }}   ## [0, 1, 2, 3, 4]
+{{ range(length(foo)) }} {# [0, 1, 2, 3, 4] #}
+{{ foo.length.range }}   {# [0, 1, 2, 3, 4] #}
 ```
 
 ##### 3. Macro return expression
@@ -115,7 +115,7 @@ You can return value from user defined macros due to `return` keyword in `endmac
     {% endfor %}
 {% endmacro return sum %}
 
-{{ sum([1, 2, 3, 4]) * 10 }} ## 100
+{{ sum([1, 2, 3, 4]) * 10 }} {# 100 #}
 ```
 
 ##### 4. Macro as function / test / filter
@@ -130,14 +130,14 @@ Since macros can return value, you can use them as functions / filters / tests:
     {% endfor %}
 {% endmacro return sum %}
 
-{{ [0, 1, 2, 4] | sum | e }} ## 7
+{{ [0, 1, 2, 4] | sum }} {# 7 #}
 ```
 
 ```jinja
 {% macro large(l) %}
 {% endmacro return l is list and l.length > 10 %}
 
-{{ 'yes' if [0, 1, 2] is large else 'no' }} ## no
+{{ 'yes' if [0, 1, 2] is large else 'no' }} {# no #}
 ```
 
 ##### 5. Macro as closure
@@ -145,12 +145,12 @@ Since macros can return value, you can use them as functions / filters / tests:
 It is possible to define macro inside another macro and inner macro has link to external contexts.
 ```jinja
 {% set a = 1 %}
-{% macro m1 %}  ## variables `a`, `b` are available inside 
+{% macro m1 %}  {# variables `a`, `b` are available inside #}
     {% set b = 2 %}
-    {% macro m2 %}  ## variables `a`, `b`, `c` are available inside
+    {% macro m2 %}  {# variables `a`, `b`, `c` are available inside #}
     	{% set c = 3 %}
-    {% endmcaro %}
-{% endmcaro %}
+    {% endmacro %}
+{% endmacro %}
 ```
 ```jinja
 {% set counter = 0 -%}
@@ -159,10 +159,10 @@ It is possible to define macro inside another macro and inner macro has link to 
     {% set counter = counter + 1 %}
 {%- endmacro return counter -%}
 
-{{ inc() }} ## 1
-{{ inc() }} ## 2
-{{ inc() }} ## 3
-{{ inc() }} ## 4
+{{ inc() }} {# 1 #}
+{{ inc() }} {# 2 #}
+{{ inc() }} {# 3 #}
+{{ inc() }} {# 4 #}
 ```
 
 
