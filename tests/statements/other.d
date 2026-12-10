@@ -137,3 +137,15 @@ unittest
     enum JinjaConfig config = { cmntOpInline: "##" };
     assertConfiguredRender!config("## Hidden\n# Heading {{ 7 }}", "# Heading 7");
 }
+
+
+unittest
+{
+    assertRender(`{% filter replace('a', 'b') %}a{{ 'a' }}a{% endfilter %}`, "bbb");
+}
+
+
+unittest
+{
+    assertRender(`{% set xs = [3, 1, 2] %}{{ xs|sort }}{{ xs }}`, "[1, 2, 3][3, 1, 2]");
+}

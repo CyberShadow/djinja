@@ -997,7 +997,7 @@ private:
 
             foreach_reverse (filter; _appliedFilters)
             {
-                auto args = filter.args;
+                auto args = UniNode(filter.args.getMapping);
                 args["varargs"] = UniNode([curr] ~ args["varargs"].getSequence);
 
                 if (_context.hasFunc(filter.name))

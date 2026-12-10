@@ -210,7 +210,7 @@ UniNode sort(UniNode value)
     switch (value.tag) with (UniNode.Tag)
     {
         case sequence:
-            auto arr = value.getSequence;
+            auto arr = value.getSequence.dup;
             sort!((a, b) => a.getAsString < b.getAsString)(arr);
             return UniNode(arr);
 
