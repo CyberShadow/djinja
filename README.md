@@ -52,35 +52,45 @@ This library is an attempt to implement [Jinja2 template engine](http://jinja.po
 
 Space control with `-` operator allowed only for statements: `{%- ... -%}`
 
-##### Functions:
+### 2. Differences from Jinja2
 
-Most of global functions / tests / filters are not implemented at the moment. Must be done later.
+Known differences from Python Jinja2 3.1.6. Most are unintended gaps that may be fixed in future versions; exceptions are noted.
 
-* Implemented functions: `range`, `length`/`count`, `namespace`
-* Implemented test: `defined`, `undefined`, `number`, `list`, `dict`
-* Implemented filters: `default`/`d`, `escape`/`e`, `upper`, `lower`, `replace`, `indent`, `trim`, `sort`, `keys`
-
-### 2. Main differences
-
-##### Assignment scope behavior:
-
-As in Jinja2, a plain `set` inside a block, loop or macro stays local to it.
-Use a `namespace` object to share state across scopes.
-
-```jinja
-{% set ns = namespace(iterated=false) %}
-{% for item in seq %} {# non-empty sequence #}
-    {{ item }}
-    {% set ns.iterated = true %}
-{% endfor %}
-{% if not ns.iterated %} did not iterate {% endif %} {# will not be printed #}
-```
+* There is no loader abstraction. Jinja2 resolves `include`, `import`, `from … import`, and `extends` through a configured loader (and has none by default). djinja can only read paths directly from the filesystem, relative to the process working directory, and only when `JinjaConfig.allowFileLoading` is set; otherwise these tags are errors.
+* Dotted and index assignment work on any mapping or list, including nested targets such as `{% set a.b[0].c = 1 %}` (see [Additional features](#3-additional-features)). Jinja2 allows attribute assignment only on `namespace()` objects. This is kept deliberately: enforcing the Jinja2 rule needs a distinct namespace value type, which UniNode cannot represent. Render data is copied, so these writes never reach the caller's data.
+* djinja implements a subset of Jinja2's built-ins.
+  * Functions — `range`, `length`/`count`, `namespace`
+  * Filters — `default`/`d`, `escape`/`e`, `upper`, `lower`, `replace`, `indent`, `trim`, `sort`, `keys`
+  * Tests — `defined`, `undefined`, `number`, `list`, `dict`
+* The `sort` filter compares rendered strings case-sensitively. Sorting `[-10, 2, 10, -2, 0]` gives `[-10, -2, 0, 10, 2]`. Jinja2 sorts numbers numerically and strings case-insensitively by default.
+* Mappings iterate in D associative-array order. A loop over a mapping yields `[key, value]` pairs. With `{% for x in {'b': 1} %}{{ x }}{% endfor %}`, djinja prints `['b', 1]` and Jinja2 prints `b`.
+* A recursive `loop(...)` call sees `set` bindings from the iteration that invoked it. Jinja2 starts each recursive call from the scope enclosing the loop. With `{% set x='outer' %}{% for node in [[[]]] recursive %}[{{ x }}]{% set x='inner' %}{{ loop(node) }}{% endfor %}|{{ x }}`, djinja prints `[outer][inner]|outer` and Jinja2 prints `[outer][outer]|outer`.
+* A block can see enclosing loop variables without `scoped`. With `{% for i in [1] %}{% block b %}[{{ i }}]{% endblock %}{% endfor %}`, djinja prints `[1]` and Jinja2 prints `[]`.
+* `super()` can see local assignments in the overriding block. If `base.dj` contains `{% block body %}[{{ x }}]{% endblock %}` and the child extends it and defines `{% block body %}{% set x = 'child' %}{{ super() }}{% endblock %}`, djinja prints `[child]` and Jinja2 prints `[]`.
+* Statements after `{% extends %}` in a child template are skipped. A top-level `set` after that tag has no effect on parent blocks.
+* `from 'x' import name` can import macros only.
+* Imports and includes using `without context` still see the caller's render data. Jinja2 exposes only globals in that case.
+* Macros imported with `with context` read the importer's live bindings in their bodies and default expressions. Jinja2 uses the bindings from the time of import. If `macros.dj` defines `{% macro m(a=value) %}[{{ a }}][{{ value }}]{% endmacro %}`, setting `value` to `'before'` before `{% from 'macros.dj' import m with context %}` and to `'after'` before `{{ m() }}` prints `[after][after]` in djinja and `[before][before]` in Jinja2.
+* Filter blocks apply the filter to each output chunk separately. A `replace` match cannot span literal text and the output of a `{{ … }}` expression.
+* `namespace()` accepts keyword arguments only. Jinja2 also accepts a positional mapping.
+* Namespaces are plain mappings. They print as `{a: 1}`, can be iterated, support `length` and `is dict`, and compare by contents.
+* A macro called in an expression writes its body directly to the output at the call site. The expression receives the macro's explicit `return` value, or an undefined value if it has no `return`. Jinja2 returns the rendered body. If `other()` emits `CHUNK`, then `{% set n = other() %}[{{ n }}]` prints `CHUNK[]` in djinja and `[CHUNK]` in Jinja2. Output a macro writes while it is used as a filter is filtered again.
+* The implicit `varargs` sequence and `kwargs` mapping mask macro parameters with those names in the macro body. Given `{% macro m(kwargs='K') %}[{{ kwargs }}]{% endmacro %}`, the calls `{{ m() }}{{ m('P') }}{{ m(kwargs='N') }}` print `[{}][{}][{}]` in djinja and `[K][P][N]` in Jinja2.
+* Macro and call-block defaults run before the invocation's implicit `varargs`, `kwargs`, and `caller` bindings are installed. Jinja2 makes those bindings available to defaults when the body uses them. With `{% macro m(a=kwargs is defined) %}[{{ a }}]{{ kwargs }}{% endmacro %}{{ m() }}`, djinja prints `[false]{}` and Jinja2 prints `[True]{}`.
+* Call syntax `name(...)` resolves functions and macros even when a variable or parameter has the same name. With `{% set range='x' %}{{ range(2) }}`, djinja prints `[0, 1]` and Jinja2 raises a type error.
+* djinja prints lowercase `true` and `false`, unquoted mapping keys such as `{a: 1}`, and whole-valued floats such as `1.0` as `1`. Jinja2 prints `True`, `False`, `{'a': 1}`, and `1.0`.
+* `none` and `None` are undefined names and print an empty string. Jinja2 treats them as literals and prints `None`.
+* Integer arithmetic follows D. In djinja, `7 / 2` gives `3`, `-7 // 2` gives `-3`, and `-7 % 2` gives `-1`. In Jinja2 those expressions give `3.5`, `-4`, and `1`.
+* String concatenation uses `~`. The expression `'a' + 'b'` raises an error in djinja and gives `ab` in Jinja2.
+* Tuples such as `(1, 2)` are lists. A bare name in a dictionary literal is a literal key in djinja, so `{a: 1}` means `{'a': 1}`. Jinja2 looks up the variable `a`.
+* djinja lacks block `set`, `raw`, assignments in `with` tags, subscripts on literals such as `'abc'[1]`, slices such as `l[1:]`, and whitespace control on expressions and comments.
 
 ### 3. Additional features
 
 ##### 1. Set variable fields / array members
 
-It is possible to set variable field and member of array:
+Assignments can update mapping fields and array elements. Jinja2 only allows object assignment to namespace attributes.
+A plain `set` inside a block or loop stays local, so use a namespace or mapping to share state across scopes.
 
 ```jinja
 {% set foo = {} %}
