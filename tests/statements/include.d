@@ -2,7 +2,10 @@ module tests.statements.include_;
 
 private
 {
+    import djinja.djinja : JinjaConfig;
     import tests.asserts;
+
+    enum JinjaConfig config = { allowFileLoading: true };
 }
 
 
@@ -10,28 +13,28 @@ private
 unittest
 {
     // Include raw data file
-    assertRender(
+    assertRender!config(
             `{% include "./tests/files/raw.txt" %}`
             ,
             "RAWDATA"
         );
 
     // Ignore missing file
-    assertRender(
+    assertRender!config(
             `{% include "notexisting.txt" ignore missing %}`
             ,
             ""
         );
 
     // Include first exists file
-    assertRender(
+    assertRender!config(
             `{% include ["notexisting.txt", "./tests/files/raw.txt"] %}`
             ,
             "RAWDATA"
         );
 
     // Include first exists file or ignore if all missing
-    assertRender(
+    assertRender!config(
             `{% include ["notexisting1.txt", "notexisting2.txt"] ignore missing %}`
             ,
             ""
@@ -43,8 +46,8 @@ unittest
 unittest
 {
     // Include non-existing files
-    assertException(`{% include "notexisting.txt" %}`);
-    assertException(`{% include ["notexisting1.txt", "notexisting2.txt"] %}`);
+    assertException!config(`{% include "notexisting.txt" %}`);
+    assertException!config(`{% include ["notexisting1.txt", "notexisting2.txt"] %}`);
 }
 
 
@@ -52,7 +55,7 @@ unittest
 unittest
 {
     // Include with context by default
-    assertRender(
+    assertRender!config(
             `{% set a = 10 %}` ~
             `{% include "./tests/files/context.dj" %}`
             ,
@@ -60,7 +63,7 @@ unittest
         );
 
     // Include with context manually
-    assertRender(
+    assertRender!config(
             `{% set a = 10 %}` ~
             `{% include "./tests/files/context.dj" with context %}`
             ,
@@ -68,7 +71,7 @@ unittest
         );
 
     // Include without context manually
-    assertRender(
+    assertRender!config(
             `{% set a = 10 %}` ~
             `{% include "./tests/files/context.dj" without context %}`
             ,

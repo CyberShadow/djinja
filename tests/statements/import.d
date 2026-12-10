@@ -2,7 +2,10 @@ module tests.statements.import_;
 
 private
 {
+    import djinja.djinja : JinjaConfig;
     import tests.asserts;
+
+    enum JinjaConfig config = { allowFileLoading: true };
 }
 
 
@@ -10,7 +13,7 @@ private
 unittest
 {
     // Import all macros
-    assertRender(
+    assertRender!config(
             `{% import './tests/files/test.dj' %}` ~
             `{{ test() }}` ~
             `{{ test1() }}` ~
@@ -22,7 +25,7 @@ unittest
         );
 
     // Import specific macro
-    assertRender(
+    assertRender!config(
             `{% from './tests/files/test.dj' import test %}` ~
             `{{ test() }}`
             ,
@@ -30,7 +33,7 @@ unittest
         );
 
     // Import with renaming
-    assertRender(
+    assertRender!config(
             `{% from './tests/files/test.dj' import test as renamed %}` ~
             `{{ renamed() }}`
             ,
@@ -38,7 +41,7 @@ unittest
         );
 
     // Mixed imports
-    assertRender(
+    assertRender!config(
             `{% from './tests/files/test.dj' import test1 as r1, test2 as r2, test %}` ~
             `{{ test() }}` ~
             `{{ r1() }}` ~
@@ -54,17 +57,17 @@ unittest
 unittest
 {
     // Non-existing file
-    assertException(
+    assertException!config(
             `{% import './tests/files/notexisting.dj' %}`
         );
 
     // Undefined `test3`
-    assertException(
+    assertException!config(
             `{% from './tests/files/test.dj' import test3 %}`
         );
 
     // Undefined test
-    assertException(
+    assertException!config(
             `{% from './tests/files/test.dj' import test as renamed %}` ~
             `{{ test() }}`
         );
@@ -74,7 +77,7 @@ unittest
 unittest
 {
     // Import without context by default
-    assertRender(
+    assertRender!config(
             `{% set a = 10 %}` ~
             `{% from './tests/files/context.dj' import print_a %}` ~
             `{{ print_a() }}`
@@ -83,7 +86,7 @@ unittest
         );
 
     // Import without context manually
-    assertRender(
+    assertRender!config(
             `{% set a = 10 %}` ~
             `{% from './tests/files/context.dj' import print_a without context %}` ~
             `{{ print_a() }}`
@@ -92,7 +95,7 @@ unittest
         );
 
     // Import with context manually
-    assertRender(
+    assertRender!config(
             `{% set a = 10 %}` ~
             `{% from './tests/files/context.dj' import print_a with context %}` ~
             `{{ print_a() }}`

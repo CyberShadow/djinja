@@ -243,7 +243,7 @@ struct JinjaConfig
     string cmntOpEnd    = "#}";
     string cmntOpInline = "";
     string stmtOpInline = "";
-    bool allowFileLoading = true;
+    bool allowFileLoading = false;
 }
 ```
 
@@ -256,13 +256,14 @@ auto tree = loadData!cfg("# set name = 'Jinja'\n{{ name }} ## comment");
 auto result = render(tree);
 ```
 
-Set `allowFileLoading` to `false` to reject `include`, `import`,
-`from ... import`, and `extends` when the template is parsed.
-An explicit `loadFile` call can still read the top-level template.
+Template file loading is disabled by default. Set `allowFileLoading` to `true`
+to enable `include`, `import`, `from ... import`, and `extends`.
+An explicit `loadFile` call can still read the top-level template with the
+default configuration.
 
 ```d
-enum JinjaConfig cfg = { allowFileLoading: false };
-auto tree = loadData!cfg(`{% include "page.dj" %}`); // throws JinjaParserException
+enum JinjaConfig cfg = { allowFileLoading: true };
+auto tree = loadFile!cfg("page.dj");
 ```
 
 ##### 2. Parameter names

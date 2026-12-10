@@ -14,18 +14,16 @@ private void assertConfiguredRender(JinjaConfig config)(string tmpl, string expe
 }
 
 
-// Template-initiated file loading can be disabled.
+// Template-initiated file loading is disabled by default.
 unittest
 {
     import djinja.exception : JinjaParserException;
     import std.algorithm.searching : canFind;
 
-    enum JinjaConfig config = { allowFileLoading: false };
-
     void assertFileLoadingDisabled(string tag, string tmpl)
     {
         try
-            loadData!config(tmpl);
+            loadData(tmpl);
         catch (JinjaParserException error)
         {
             assert(error.msg.canFind(tag) && error.msg.canFind("disabled"), error.msg);

@@ -38,7 +38,7 @@ struct JinjaConfig
     string cmntOpEnd    = "#}";
     string cmntOpInline = ""; // Empty disables line comments.
     string stmtOpInline = ""; // Empty disables line statements.
-    bool allowFileLoading = true; // Allow include/import/extends to read files.
+    bool allowFileLoading = false; // Opt-in: allow include/import/extends to read files.
 }
 
 

@@ -2,13 +2,16 @@ module tests.statements.extends_;
 
 private
 {
+    import djinja.djinja : JinjaConfig;
     import tests.asserts;
+
+    enum JinjaConfig config = { allowFileLoading: true };
 }
 
 
 unittest
 {
-    assertRender(
+    assertRender!config(
             `{% extends './tests/files/template.dj' %}` ~
             `{% block top %}CHILD_TOP{% endblock %}` ~
             `{% block super %}` ~ 
@@ -25,5 +28,5 @@ unittest
 
 unittest
 {
-    assertException(`{% extends 'notexisting.dj' %}`);
+    assertException!config(`{% extends 'notexisting.dj' %}`);
 }
