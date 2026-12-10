@@ -66,9 +66,27 @@ struct Macro
 }
 
 
+// These delegates wrap only stateless built-ins. Construct and publish the
+// table during process startup, before any renderer or worker can use it.
+private immutable(Function[string]) builtinFunctions;
+
+shared static this()
+{
+    Function[string] functions;
+    foreach (key, value; globalFunctions)
+        functions[key] = value;
+    foreach (key, value; globalFilters)
+        functions[key] = value;
+    foreach (key, value; globalTests)
+        functions[key] = value;
+    builtinFunctions = cast(immutable)functions;
+}
+
+
 class Context
 {
     private Context prev;
+    private bool useBuiltins;
 
     UniNode data;
     Function[string] functions;
@@ -131,18 +149,22 @@ class Context
         if (name in functions)
             return true;
         if (prev is null)
-            return false;
+            return useBuiltins && name in builtinFunctions;
         return prev.hasFunc(name);
     }
 
     
     Function getFunc(string name)
     {
-        if (name in functions)
-            return functions[name];
-        if (prev is null)
-            assertJinja(0, "Non declared function `%s`".fmt(name));
-        return prev.getFunc(name);
+        if (auto function_ = name in functions)
+            return *function_;
+        if (prev !is null)
+            return prev.getFunc(name);
+        if (useBuiltins)
+            if (auto function_ = name in builtinFunctions)
+                return cast(Function)*function_;
+        assertJinja(0, "Non declared function `%s`".fmt(name));
+        assert(0);
     }
 
 
@@ -197,12 +219,7 @@ class Render : IVisitor
         _root = root;
         _rootContext = new Context();
 
-        foreach(key, value; globalFunctions)
-            _rootContext.functions[key] = cast(Function)value;
-        foreach(key, value; globalFilters)
-            _rootContext.functions[key] = cast(Function)value;
-        foreach(key, value; globalTests)
-            _rootContext.functions[key] = cast(Function)value;
+        _rootContext.useBuiltins = true;
     }
 
 

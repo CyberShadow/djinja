@@ -322,3 +322,20 @@ unittest
             "\u0061\u0101\u0800\U00010000"
         );
 }
+
+unittest
+{
+    import djinja.djinja : loadData;
+    import djinja.render : Render, registerFunction;
+    import djinja.uninode : UniNode;
+
+    auto ast = loadData(`{% macro lower(value) %}macro{% endmacro %}`
+        ~ `{% macro custom() %}custom{% endmacro %}`
+        ~ `{{ lower("UP") }} {{ "UP" | lower }} {{ 3 is number }} {{ custom() }}`);
+    static string overrideLower(string value) { return "override"; }
+
+    auto renderer = new Render(ast);
+    renderer.registerFunction!overrideLower("lower");
+    assert(renderer.render(UniNode.emptyMapping) == "override override true custom");
+    assert((new Render(ast)).render(UniNode.emptyMapping) == "up up true custom");
+}
